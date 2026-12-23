@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/predicted-crypto-race-01/XauWinner/predicted-crypto-race-01/rank.svg)](https://make.fun/bounty/predicted-crypto-race-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01)
 [![reward](https://make.fun/badge/predicted-crypto-race-01/XauWinner/predicted-crypto-race-01/reward.svg)](https://make.fun/bounty/predicted-crypto-race-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-crypto-race-01)
 
-North Pier Momentum: one long-only trend position on predicted.gg, tranched entry and exit, hard stop, profit lock, flat before the close.
+South Pier Momentum: one long-only trend position on predicted.gg, tranched entry and exit, hard stop, profit lock, flat before the close.
 
 ## Run it
 

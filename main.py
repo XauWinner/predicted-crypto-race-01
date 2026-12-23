@@ -1,4 +1,4 @@
-"""North Pier Momentum sandbox publisher for predicted-crypto-race-01.
+"""South Pier Momentum sandbox publisher for predicted-crypto-race-01.
 
 The live long-only momentum bot in python/bot.py trades on predicted.gg
 from our own infrastructure; its signed bind receipt is committed as
@@ -13,11 +13,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import sys
 
 RECEIPT_FILENAME = "PREDICTED.json"
 REQUIRED_KEYS = ("handle", "order", "receipt")
 MAX_RECEIPT_BYTES = 16384
+HANDLE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 
 
 class ReceiptProblem(RuntimeError):
@@ -34,7 +36,16 @@ def locate_receipt() -> Path:
 
 
 def read_and_validate(path: Path) -> bytes:
-    """Prove the receipt is UTF-8 JSON with handle/order/receipt, byte-exact."""
+    """Prove the receipt is a signed bind proof, byte-exact, before publishing.
+
+    Beyond the basic shape (UTF-8 JSON object, handle/order/receipt present,
+    at most 16 KiB), the bind only counts if the pieces agree with each
+    other: the handle must look like a predicted.gg handle, the order must
+    be the resting crypto bind order carrying the 44-char ``mf1:`` nonce,
+    and the receipt must carry a server signature under a named key whose
+    client_order_id matches that same nonce. Anything else is refused so
+    the grader never republishes a receipt that cannot bind this entry.
+    """
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -52,14 +63,32 @@ def read_and_validate(path: Path) -> bytes:
     missing = [key for key in REQUIRED_KEYS if key not in doc]
     if missing:
         raise ReceiptProblem(f"{path} missing keys: {', '.join(missing)}")
-    if not isinstance(doc["handle"], str) or not doc["handle"].strip():
-        raise ReceiptProblem("receipt handle is empty or not a string")
+
+    handle = doc["handle"]
+    if not isinstance(handle, str) or not HANDLE_PATTERN.match(handle):
+        raise ReceiptProblem(f"receipt handle {handle!r} is not a predicted.gg handle")
+
     for section in ("order", "receipt"):
         if not isinstance(doc[section], dict) or not doc[section]:
             raise ReceiptProblem(f"receipt section {section!r} must be a non-empty object")
-    order_id = doc["order"].get("client_order_id", "")
-    if not (isinstance(order_id, str) and order_id.startswith("mf1:") and len(order_id) == 44):
+    order, receipt = doc["order"], doc["receipt"]
+
+    nonce = order.get("client_order_id", "")
+    if not (isinstance(nonce, str) and nonce.startswith("mf1:") and len(nonce) == 44):
         raise ReceiptProblem("bind order client_order_id is not a 44-char mf1: nonce")
+    if order.get("asset_class") != "crypto" or order.get("side") != "buy":
+        raise ReceiptProblem("bind order is not a crypto buy order")
+    if order.get("type") != "limit" or order.get("status") != "accepted":
+        raise ReceiptProblem("bind order is not an accepted resting limit order")
+
+    for field in ("signature", "key_id", "commitment", "body_hash"):
+        value = receipt.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise ReceiptProblem(f"receipt is missing a signed {field}")
+    if receipt.get("client_order_id") != nonce:
+        raise ReceiptProblem("receipt client_order_id does not match the bind nonce")
+    if receipt.get("agent_id") != order.get("agent_id"):
+        raise ReceiptProblem("receipt agent_id does not match the bind order agent")
     return raw
 
 
@@ -89,7 +118,7 @@ def run() -> int:
     except ReceiptProblem as problem:
         print(f"predicted-crypto-race-01: {problem}", file=sys.stderr)
         return 1
-    print(f"North Pier Momentum: published {len(raw)} bytes of signed receipt to {destination}")
+    print(f"South Pier Momentum: published {len(raw)} bytes of signed receipt to {destination}")
     return 0
 
 

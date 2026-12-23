@@ -1,4 +1,4 @@
-"""North Pier Momentum: long-only trend bot for predicted-crypto-race-01.
+"""South Pier Momentum: long-only trend bot for predicted-crypto-race-01.
 
 One directional decision, executed in tranches on predicted.gg spot
 (long only -- spot cannot short, and this bot never sells a quantity it
